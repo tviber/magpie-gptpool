@@ -161,7 +161,9 @@ test("Magpie provider exposes its native paste/file import entry", async () => {
   const config = { provider: {} };
   await plug.config(config);
   assert("gptpool" in config.provider);
-  assert.equal(plug.auth.methods.length, 0);
+  assert.equal(plug.auth.methods.length, 1);
+  assert.equal(plug.auth.methods[0].type, "oauth");
+  assert.match(plug.auth.methods[0].label, /TXT/);
   assert.equal(typeof plug.auth.import, "function");
   assert.match(plug.auth.importFrom, /粘贴|选择/);
 });

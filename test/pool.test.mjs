@@ -320,7 +320,8 @@ test("pool plugin exposes a provider-only native import entry", async () => {
   await hooks.config(config);
   assert.equal(config.provider.gptpool.api, CODEX_BASE);
   assert.equal(config.provider.gptpool.npm, "@ai-sdk/openai");
-  assert.equal(hooks.auth.methods.length, 0);
+  assert.equal(hooks.auth.methods.length, 1);
+  assert.equal(hooks.auth.methods[0].type, "oauth");
   assert.equal(typeof hooks.auth.import, "function");
 });
 

@@ -16,7 +16,7 @@ test("plugin package has no sidebar page or management action", async () => {
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(pkg.magpie.page, undefined);
   assert.equal(pkg.magpie.actions, undefined);
-  assert.equal(pkg.version, "0.0.1");
+  assert.equal(pkg.version, "0.0.2");
   assert.equal(pkg.repository.url, "git+https://github.com/tviber/magpie-gptpool.git");
   assert.equal(pkg.files.includes("gui"), false);
   await assert.rejects(access(new URL("../gui", import.meta.url)));
@@ -36,7 +36,9 @@ test("provider exposes native paste/file import, balanced routing, usage and exp
   assert.equal(config.provider.gptpool.name, "GPT 号池");
   assert.equal(config.provider.gptpool.api, CODEX_BASE);
   assert.equal(plugin.auth.provider, "gptpool");
-  assert.equal(plugin.auth.methods.length, 0);
+  assert.equal(plugin.auth.methods.length, 1);
+  assert.equal(plugin.auth.methods[0].type, "oauth");
+  assert.match(plugin.auth.methods[0].label, /粘贴.*TXT/);
   assert.equal(typeof plugin.auth.import, "function");
   assert.equal(typeof plugin.auth.action, "function");
   assert.equal(plugin.auth.options.find((item) => item.key === "balanced_routing")?.default, true);
@@ -116,6 +118,26 @@ test("auth.import accepts pasted TXT and returns only masked per-account metadat
   ]) {
     assert.equal(output.includes(secret), false);
   }
+});
+
+test("the import method keeps Magpie's native import link reachable without a sidebar", async () => {
+  const plugin = await GPTPoolPlugin();
+  const method = plugin.auth.methods[0];
+  assert.equal(method.type, "oauth");
+  assert.equal(method.labels.zh, "粘贴 TXT 批量导入");
+
+  const flow = await method.authorize(undefined, { signal: new AbortController().signal });
+  assert.equal(flow.url, "");
+  assert.equal(flow.opened, true);
+  assert.match(flow.instructions, /改为从文件导入/);
+  assert.equal(typeof flow.callback, "function");
+
+  const controller = new AbortController();
+  const finished = flow.callback(undefined, { signal: controller.signal });
+  controller.abort();
+  const result = await finished;
+  assert.equal(result.type, "failed");
+  assert.match(result.error, /取消/);
 });
 
 test("auth.import does not leak arbitrary login exceptions into Magpie results", async () => {

@@ -21,6 +21,10 @@ import {
 import { readPoolStats, sanitizeStatsMessage } from "./lib/pool-stats.mjs";
 import { listPool, upsertPool } from "./lib/pool-vault.mjs";
 
+const IMPORT_METHOD_LABEL = "粘贴 TXT 批量导入";
+const IMPORT_INSTRUCTIONS =
+  "无需浏览器：点击下方「改为从文件导入…」，在输入框粘贴账号 TXT 或选择文件，即可批量导入。";
+
 const DEFAULT_DEPS = Object.freeze({
   runBatch,
   loginHTTPAccount,
@@ -32,6 +36,38 @@ const DEFAULT_DEPS = Object.freeze({
   poolFetch,
   exportAccounts: exportAccountsToFile,
 });
+
+function untilAborted(signal) {
+  if (!signal) return new Promise(() => {});
+  if (signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    signal.addEventListener("abort", () => resolve(), { once: true });
+  });
+}
+
+function importMethod() {
+  return {
+    type: "oauth",
+    label: IMPORT_METHOD_LABEL,
+    labels: {
+      zh: IMPORT_METHOD_LABEL,
+      "zh-TW": "貼上 TXT 批次匯入",
+    },
+    async authorize(_inputs, { signal } = {}) {
+      if (signal?.aborted) return { type: "failed", error: "批量导入已取消" };
+      return {
+        url: "",
+        opened: true,
+        method: "auto",
+        instructions: IMPORT_INSTRUCTIONS,
+        async callback(_code, { signal: callbackSignal } = {}) {
+          await untilAborted(callbackSignal);
+          return { type: "failed", error: "已取消登录；请重新选择 GPT 号池的批量导入" };
+        },
+      };
+    },
+  };
+}
 
 function safeImportError(error, aborted = false) {
   if (aborted || error?.name === "AbortError") return "批量导入已取消";
@@ -93,7 +129,7 @@ export const GPTPoolPlugin = async (input = {}, options = {}) => {
     auth: {
       provider: POOL_PROVIDER,
       maxConcurrency: 2,
-      methods: [],
+      methods: [importMethod()],
       importFrom: "选择或粘贴 GPT 号池账号 TXT（每行用 ---- 分隔：邮箱、密码、2FA 密钥、可选 access_token）",
       importFroms: {
         zh: "选择或粘贴 GPT 号池账号 TXT（每行用 ---- 分隔：邮箱、密码、2FA 密钥、可选 access_token）",
