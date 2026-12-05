@@ -1,6 +1,5 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,13 +35,6 @@ function jwt(delta, email = "a@example.com") {
   ].join(".");
 }
 
-function findPython() {
-  for (const cmd of process.platform === "win32" ? ["python", "python3"] : ["python3", "python"]) {
-    const res = spawnSync(cmd, ["-c", "import sys;print(sys.version_info.major)"], { encoding: "utf8" });
-    if (res.status === 0 && String(res.stdout).trim() === "3") return cmd;
-  }
-  return null;
-}
 
 test("image model catalog exposes Magpie host.js @ai-sdk/openai-compatible schema and capabilities", async () => {
   const cat = buildImageModelCatalog(CODEX_BASE);
@@ -264,37 +256,6 @@ test("GPTPoolPlugin loader wires poolSlot into poolFetch for /images/edits", asy
   assert.equal(loaderOpts.baseURL, CODEX_BASE);
   // Calling loader fetch with an invalid URL still goes through poolFetch validation
   await assert.rejects(loaderOpts.fetch("https://attacker.invalid/images/generations"), /只转发/);
-});
-
-test("runWebImageWorker supports real Python IPC, Chinese UTF-8 payloads, and AbortSignal cancellation", {
-  skip: !findPython(),
-}, async () => {
-  const pythonCmd = findPython();
-  const tmp = await mkdtemp(join(tmpdir(), "gptfree-py-worker-"));
-  try {
-    // 1. Real image_worker.py clean JSON validation on missing prompt (with UTF-8 Chinese text)
-    const badPromptRes = await runWebImageWorker(
-      { action: "generate_image", access_token: "tok", prompt: "   " },
-      { python: async () => pythonCmd },
-    );
-    assert.equal(badPromptRes.ok, false);
-    assert.equal(badPromptRes.http_status, 400);
-
-    // 2. AbortSignal immediately terminates a long-running Python worker process
-    const sleepScript = join(tmp, "slow_worker.py");
-    await writeFile(sleepScript, "import sys, time\ntime.sleep(30)\n", "utf8");
-    const ac = new AbortController();
-    setTimeout(() => ac.abort(), 80);
-    await assert.rejects(
-      runWebImageWorker(
-        { action: "generate_image", prompt: "一只可爱的橘猫" },
-        { python: async () => pythonCmd, workerPath: sleepScript, signal: ac.signal },
-      ),
-      (err) => err.name === "AbortError",
-    );
-  } finally {
-    await rm(tmp, { recursive: true, force: true });
-  }
 });
 
 test("executeWebImageGeneration stops rotating once maxTotalMs budget is exhausted", async () => {

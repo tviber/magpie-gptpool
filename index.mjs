@@ -7,7 +7,7 @@
  * registered as its own Magpie provider account.
  */
 import { CODEX_BASE, discoverPoolModels, poolFetch, verifyAccessToken } from "./lib/codex-pool.mjs";
-import { loginHTTPAccount } from "./lib/dsh-http-auth.mjs";
+import { loginHTTPAccount } from "./lib/password-auth.mjs";
 import { exportAccountsToFile } from "./lib/exporter.mjs";
 import { runBatch } from "./lib/importer.mjs";
 import {
@@ -20,6 +20,7 @@ import {
 } from "./lib/pool-account.mjs";
 import { readPoolStats, sanitizeStatsMessage } from "./lib/pool-stats.mjs";
 import { listPool, upsertPool } from "./lib/pool-vault.mjs";
+import { startBrowserAuth } from "./lib/browser-auth.mjs";
 
 const IMPORT_METHOD_LABEL = "粘贴 TXT 批量导入";
 const IMPORT_INSTRUCTIONS =
@@ -129,7 +130,24 @@ export const GPTPoolPlugin = async (input = {}, options = {}) => {
     auth: {
       provider: POOL_PROVIDER,
       maxConcurrency: 2,
-      methods: [importMethod()],
+      methods: [importMethod(), {
+        type: "oauth",
+        label: "打开浏览器登录",
+        labels: { zh: "打开浏览器登录", "zh-TW": "開啟瀏覽器登入" },
+        async authorize(_inputs, { signal } = {}) {
+          signal?.throwIfAborted();
+          return startBrowserAuth({
+            save: async (record) => {
+              await deps.savePool(record);
+              catalog = null;
+              catalogAt = 0;
+              catalogTask = null;
+            },
+            read: deps.readPool,
+            verify: deps.verifyAccessToken,
+          });
+        },
+      }],
       importFrom: "选择或粘贴 GPT 号池账号 TXT（每行用 ---- 分隔：邮箱、密码、2FA 密钥、可选 access_token）",
       importFroms: {
         zh: "选择或粘贴 GPT 号池账号 TXT（每行用 ---- 分隔：邮箱、密码、2FA 密钥、可选 access_token）",

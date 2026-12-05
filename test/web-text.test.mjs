@@ -223,14 +223,14 @@ test("poolFetch switches to Web text if reauth produces a Platform token and run
   await assert.rejects(
     runWebTextWorker(
       { access_token: renewedPlatform, model: "gpt-6-luna", messages: [{ role: "user", content: "hi" }] },
-      { signal: ac.signal, python: async () => "python" },
+      { signal: ac.signal },
     ),
-    /Aborted/,
+    { name: "AbortError" },
   );
 
   const res = await runWebTextWorker(
     { access_token: "", model: "gpt-6-luna", messages: [{ role: "user", content: "hi" }] },
-    { python: async () => process.env.PYTHON || (process.platform === "win32" ? "python" : "python3") },
+    {},
   );
   assert.equal(res.ok, false);
   assert.equal(res.http_status, 401);

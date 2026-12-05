@@ -2,7 +2,7 @@
 
 把一批 ChatGPT / Codex 账号做成 Magpie 的原生 Provider 号池。
 
-当前版本：`v0.0.2`
+当前版本：`v0.0.3`
 
 - **没有侧边栏，没有管理页**：使用 Magpie 自带的账号导入面板，选 TXT 或直接粘贴文本。
 - **每个账号都是独立 Provider 账号**：可单独启用、排序和设置首选账号。
@@ -21,13 +21,13 @@
 https://github.com/tviber/magpie-gptpool
 ```
 
-首次使用账号登录或网页生图时，插件会在自己的数据目录创建隔离的 Python 环境并安装依赖，不会修改系统 Python。
+插件使用 JavaScript，直接在 Magpie 的 Bun 插件宿主中运行，无需 Python 或额外后台服务。
 
 ## 粘贴 TXT 批量导入
 
 1. 打开 Magpie 的 **Providers** 页面，点 **＋ 添加供应商**。
 2. 在 **来自插件 / From plugins** 里点 **GPT 号池**。
-3. 点 **改为从文件导入… / Import from a file instead…**。
+3. 选择 **粘贴 TXT 批量导入**，再点 **改为从文件导入… / Import from a file instead…**。
 4. 把账号 TXT 粘贴到文本框，或选择 TXT 文件。
 5. 点 **导入 / Import**。
 
@@ -36,6 +36,14 @@ https://github.com/tviber/magpie-gptpool
 > 尚未导入账号时，请到「添加供应商 → 来自插件」中查找，而不是在已添加的供应商列表中查找。若同时安装了旧版 `magpie-gptfree`，请选择来源为 `tviber/magpie-gptpool` 的「GPT 号池」。点击「改为从文件导入…」会结束登录等待，并打开 Magpie 原生导入面板。
 
 导入面板支持一次粘贴多个文件内容；单批最多 100 个账号、总计最多 1 MiB。格式错误的行会显示为未导入，不会阻断其他有效账号。
+
+## 浏览器登录
+
+在「添加供应商 → 来自插件 → GPT 号池」中选择 **打开浏览器登录**。Magpie 会显示授权链接和打开网页按钮；登录完成后，账号自动加入号池。回调只监听本机 `127.0.0.1:1455`，使用 PKCE 和 state 校验。端口被其他登录流程占用时会提示重试，不会终止其他应用。
+
+浏览器导入只保存 access token，不保存 refresh token。没有密码的浏览器账号在 token 过期后需再次网页登录；从 TXT 导入过的账号保留原有密码和 2FA 信息。
+
+导出 TXT 时，无密码的浏览器账号使用一行 JSON（`email`、`access_token`），可与普通账号行混合，再次粘贴导入。过期 token 不会被当作可用账号导入。
 
 ## 账号格式
 
@@ -118,7 +126,6 @@ Provider 设置中的 **账号均衡调度** 默认开启：
 | `pool.enc.json` | AES-256-GCM 加密后的号池凭证 |
 | `pool-stats.json` | 不含邮箱/Token/URL 的调用与额度统计 |
 | `results/` | 手动导出的账号 TXT；目录 `0700`、文件 `0600` |
-| `python-venv/` | 插件隔离的 Python 运行环境 |
 
 本地路径约定与 `magpie-modelscope-videogen` 一致：数据放在用户主目录下的插件专属隐藏目录，导出结果放在其 `results/` 子目录。
 
@@ -127,7 +134,6 @@ Provider 设置中的 **账号均衡调度** 默认开启：
 ```text
 MAGPIE_GTPOOL_HOME=/custom/data/dir
 MAGPIE_GTPOOL_OUTPUT_DIR=/custom/results/dir
-MAGPIE_GTPOOL_PYTHON=/path/to/python3
 ```
 
 `MAGPIE_GTPOOL_OUTPUT_DIR` 必须是绝对路径；未设置时使用 `$MAGPIE_GTPOOL_HOME/results`。
@@ -141,10 +147,11 @@ MAGPIE_GTPOOL_PYTHON=/path/to/python3
 
 ## 开发
 
+本地开发使用 Node.js 22+；Magpie 中使用其自带 Bun。
+
 ```bash
 npm test
 npm run check
-npm run test:python
 ```
 
-Python 测试需要先安装 `python/requirements.txt` 中的依赖。
+测试使用本地 HTTP 模拟，不需要真实账号。旧版本留下的 `python-venv/` 不再使用，可自行删除；加密账号库及导出路径不变。

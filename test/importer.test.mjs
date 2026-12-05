@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { runBatch } from "../lib/importer.mjs";
-import { normalizeWorkerResult, loginHTTPAccount } from "../lib/dsh-http-auth.mjs";
+
 import { GPTPoolPlugin } from "../index.mjs";
 
 const seed = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
@@ -131,37 +131,12 @@ test("Codex CLI mode is disabled", async () => {
   }), /已移除 Codex CLI/);
 });
 
-test("DSH worker response is normalized and failures reject", async () => {
-  assert.deepEqual(normalizeWorkerResult('{"ok":true,"access_token":"platform","refresh_token":"r"}'),
-    { access: "platform", refresh: "r", id: "" });
-  assert.throws(() => normalizeWorkerResult('{"ok":false,"error":"bad_password"}'), /bad_password/);
-  assert.throws(() => normalizeWorkerResult("not json"), /无效数据/);
-});
-
-test("bridge sends login credentials through stdin, not process argv", async () => {
-  let command, args, options;
-  const result = await loginHTTPAccount({
-    email: "a@example.com", password: "never-in-argv", totp: seed,
-  }, {
-    python: async () => "/private/python",
-    worker: async (binary, parameters, opts) => {
-      command = binary; args = parameters; options = opts;
-      return '{"ok":true,"access_token":"platform-token"}';
-    },
-  });
-  assert.equal(command, "/private/python");
-  assert.equal(args.length, 1);
-  assert(!JSON.stringify(args).includes("never-in-argv"));
-  assert.equal(JSON.parse(options.input).password, "never-in-argv");
-  assert.equal(result.tokens.access, "platform-token");
-});
-
 test("Magpie provider exposes its native paste/file import entry", async () => {
   const plug = await GPTPoolPlugin();
   const config = { provider: {} };
   await plug.config(config);
   assert("gptpool" in config.provider);
-  assert.equal(plug.auth.methods.length, 1);
+  assert.equal(plug.auth.methods.length, 2);
   assert.equal(plug.auth.methods[0].type, "oauth");
   assert.match(plug.auth.methods[0].label, /TXT/);
   assert.equal(typeof plug.auth.import, "function");

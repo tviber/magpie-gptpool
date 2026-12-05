@@ -16,7 +16,7 @@ test("plugin package has no sidebar page or management action", async () => {
   const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(pkg.magpie.page, undefined);
   assert.equal(pkg.magpie.actions, undefined);
-  assert.equal(pkg.version, "0.0.2");
+  assert.equal(pkg.version, "0.0.3");
   assert.equal(pkg.repository.url, "git+https://github.com/tviber/magpie-gptpool.git");
   assert.equal(pkg.files.includes("gui"), false);
   await assert.rejects(access(new URL("../gui", import.meta.url)));
@@ -36,7 +36,7 @@ test("provider exposes native paste/file import, balanced routing, usage and exp
   assert.equal(config.provider.gptpool.name, "GPT 号池");
   assert.equal(config.provider.gptpool.api, CODEX_BASE);
   assert.equal(plugin.auth.provider, "gptpool");
-  assert.equal(plugin.auth.methods.length, 1);
+  assert.equal(plugin.auth.methods.length, 2);
   assert.equal(plugin.auth.methods[0].type, "oauth");
   assert.match(plugin.auth.methods[0].label, /粘贴.*TXT/);
   assert.equal(typeof plugin.auth.import, "function");
